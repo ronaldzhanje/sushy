@@ -19,6 +19,7 @@ import logging
 from sushy import exceptions
 from sushy.resources import base
 from sushy.resources import common
+from sushy.resources.registry import attribute_registry
 from sushy.resources import settings
 from sushy import utils
 
@@ -239,6 +240,35 @@ class Bios(base.ResourceBase):
             Indicates language of registry to be used. Defaults to 'en'.
         :returns: the BIOS Attribute Registry
         """
-        return self._get_registry(self._attribute_registry,
+        identity = self._attribute_registry
+        if not identity:
+            identity = self._find_attribute_registry()
+        if not identity:
+            LOG.info('BIOS %s names no attribute registry and none was '
+                     'found among the registries', self.identity)
+            return None
+        return self._get_registry(identity,
                                   language=language,
                                   description='BIOS attribute registry')
+
+    def _find_attribute_registry(self):
+        """Find the BIOS attribute registry when the BIOS names none
+
+        Some BMCs leave out the AttributeRegistry property of the BIOS
+        resource. Use the attribute registry whose name mentions BIOS, or
+        the only attribute registry the service provides.
+
+        :returns: the registry identity or None if there is no single match
+        """
+        found = {}
+        for key, registry in (self._registries or {}).items():
+            if isinstance(registry, attribute_registry.AttributeRegistry):
+                found.setdefault(registry.identity, set()).update(
+                    (key, registry.identity))
+        bios = [identity for identity, names in found.items()
+                if any('bios' in (name or '').lower() for name in names)]
+        if len(bios) == 1:
+            return bios[0]
+        if not bios and len(found) == 1:
+            return next(iter(found))
+        return None

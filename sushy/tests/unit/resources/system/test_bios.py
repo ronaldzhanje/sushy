@@ -355,6 +355,40 @@ class BiosTestCase(base.TestCase):
         registry = self.sys_bios.get_attribute_registry(language='zh')
         self.assertIsNone(registry)
 
+    def test_get_attribute_registry_unnamed_uses_bios_registry(self):
+        self.sys_bios._attribute_registry = None
+        registry = self.sys_bios.get_attribute_registry()
+        self.assertIs(registry, self.bios_reg)
+
+    def test_get_attribute_registry_unnamed_prefers_bios_name(self):
+        conn = mock.Mock()
+        with open('sushy/tests/unit/json_samples/'
+                  'bios_attribute_registry.json') as f:
+            doc = json.load(f)
+        doc['Id'] = 'NicAttributeRegistry.1.0.0'
+        conn.get.return_value.json.return_value = doc
+        other = attribute_registry.AttributeRegistry(
+            conn, '/redfish/v1/Registries/NicAttributeRegistry',
+            redfish_version='1.0.2')
+        self.sys_bios._registries['NicAttributeRegistry.1.0'] = other
+        self.sys_bios._attribute_registry = None
+        registry = self.sys_bios.get_attribute_registry()
+        self.assertIs(registry, self.bios_reg)
+
+    def test_get_attribute_registry_unnamed_ambiguous(self):
+        conn = mock.Mock()
+        with open('sushy/tests/unit/json_samples/'
+                  'bios_attribute_registry.json') as f:
+            doc = json.load(f)
+        doc['Id'] = 'OtherBiosAttributeRegistry.1.0.0'
+        conn.get.return_value.json.return_value = doc
+        other = attribute_registry.AttributeRegistry(
+            conn, '/redfish/v1/Registries/OtherBiosAttributeRegistry',
+            redfish_version='1.0.2')
+        self.sys_bios._registries['OtherBiosAttributeRegistry.1.0'] = other
+        self.sys_bios._attribute_registry = None
+        self.assertIsNone(self.sys_bios.get_attribute_registry())
+
     def test_get_attribute_registry_not_found(self):
 
         self.sys_bios._attribute_registry = "Unknown"
