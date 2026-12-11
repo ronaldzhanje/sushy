@@ -90,8 +90,10 @@ class HostInterface(base.ResourceBase):
 
         :param enabled: Whether the interface should be enabled.
         """
+        etag = self._get_etag()
         self._conn.patch(self.path,
-                         data={'InterfaceEnabled': enabled})
+                         data={'InterfaceEnabled': enabled},
+                         etag=etag)
         self.invalidate()
 
     @property

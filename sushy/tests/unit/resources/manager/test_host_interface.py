@@ -86,10 +86,20 @@ class HostInterfaceTestCase(base.TestCase):
             '/redfish/v1/Systems/System.Embedded.1', systems[0].path)
 
     def test_set_interface_enabled(self):
+        self.conn.get.return_value.headers = {'ETag': '"1787284816"'}
+        self.host_iface.refresh()
         self.host_iface.set_interface_enabled(False)
         self.conn.patch.assert_called_once_with(
             '/redfish/v1/Managers/BMC/HostInterfaces/Host.1',
-            data={'InterfaceEnabled': False})
+            data={'InterfaceEnabled': False}, etag='"1787284816"')
+
+    def test_set_interface_enabled_no_etag(self):
+        self.conn.get.return_value.headers = {}
+        self.host_iface.refresh()
+        self.host_iface.set_interface_enabled(True)
+        self.conn.patch.assert_called_once_with(
+            '/redfish/v1/Managers/BMC/HostInterfaces/Host.1',
+            data={'InterfaceEnabled': True}, etag=None)
 
 
 class HostInterfaceCollectionTestCase(base.TestCase):
